@@ -1,0 +1,7 @@
+torch
+numpy
+pandas
+matplotlib
+scikit-learn
+opencv-python    # jaad_viewer.ipynb only
+jupyter

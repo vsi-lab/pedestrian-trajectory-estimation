@@ -1,6 +1,9 @@
-'''
-imitate to rewrite jaad_data.py file.
-'''
+"""
+JAAD dataset interface, copied unchanged from PedCMT
+(https://github.com/xbchen82/PedCMT, utils/jaad_data.py), which adapts jaad_data.py
+from the JAAD repository (https://github.com/ykotseruba/JAAD, MIT License,
+Copyright (c) 2018 I. Kotseruba).
+"""
 import sys
 import pickle
 import cv2

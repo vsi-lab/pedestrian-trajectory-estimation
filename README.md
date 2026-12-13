@@ -1,97 +1,113 @@
-# Pedestrian–Vehicle Interaction Modeling and Risk Assessment
+# Pedestrian Trajectory and Crossing-Intention Prediction
 
-This repository contains three modeling pipelines for **pedestrian trajectory prediction** and **crossing-intention prediction**:
-1) **Baseline LSTM (JAAD)**  
-2) **JAAD-only Transformer**  
-3) **SUMO-pretrained → JAAD-finetuned Transformer** (Single-Agent + Multi-Agent)
+Prediction of a pedestrian's future path and of whether they will cross, from their
+observed motion in driving video. Three pipelines, each a set of notebooks:
 
----
+1. **Baseline LSTM** on JAAD (`baseline_lstm_jaad/`);
+2. **Transformer** on JAAD (`transformer_jaad/`);
+3. **Transformer pretrained on SUMO simulations and fine-tuned on JAAD**, in single-agent
+   and multi-agent form (`transformer_sumo_jaad/`).
 
-## Project Overview
-We model pedestrian behavior in urban traffic scenes using:
-- **Trajectory prediction** (future pedestrian path)
-- **Intention prediction** (Crossing vs Non-Crossing)
-
-**Core idea:** learn motion + interaction patterns from real-world JAAD, and improve generalization with **synthetic SUMO simulations** (then fine-tune on JAAD).
+The idea of the third pipeline is to learn motion and interaction patterns from
+controlled, diverse synthetic traffic, then adapt them to real driving scenes.
 
 ---
 
-## Dataset: JAAD - Joint Attention in Autonomous Driving
-**JAAD** provides real-world driving videos with pedestrian bounding-box annotations and behavior labels (e.g., crossing/non-crossing).
+## Setup
 
-### Example behavior timeline (JAAD)
-<img src="JAAD_behavior.png" alt="JAAD behavior timeline" width="900"/>
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 
----
+unzip data/JAAD.zip -d data/   # JAAD annotations and the jaad_data interface
+unzip data/SUMO.zip -d data/   # SUMO trajectory logs for three scenarios
+```
 
-## Baseline Model: LSTM (JAAD)
-
-### Pipeline Diagram
-<img src="Baseline_LSTM_model_diagram.png" alt="Baseline LSTM pipeline diagram" width="900"/>
-
-### Summary
-- **Input:** observed pedestrian motion sequence (relative displacements; normalized)
-- **Backbone:** LSTM encoder
-- **Heads:**  
-  - Trajectory head (future relative displacements)  
-  - Intention head (crossing vs non-crossing)
-- **Evaluation:**
-  - Trajectory: ADE / FDE  
-  - Intention: Accuracy, Precision/Recall/F1, Balanced Accuracy, AUC
+Run each notebook from its own folder; data paths are relative (`../data/JAAD`,
+`../data/SUMO`). The JAAD video clips are needed only by `jaad_viewer.ipynb`; fetch them
+with `data/JAAD/download_clips.sh` and `split_clips_to_frames.sh` from the JAAD repository.
 
 ---
 
-## JAAD-only Transformer
+## Data
 
-### Pipeline Diagram
-<img src="JAAD_only_Transformer_model_diagram.png" alt="JAAD-only Transformer pipeline diagram" width="900"/>
+**JAAD** ([Joint Attention in Autonomous Driving](https://github.com/ykotseruba/JAAD)):
+real driving videos with pedestrian bounding boxes and behavior labels, including
+crossing and non-crossing. `data/JAAD.zip` holds the annotations and the JAAD interface
+code (MIT License); the videos are not included.
 
-### Summary
-- **Input embedding:** motion features (REL + NORM) + optional context features
-- **Encoder:** Transformer encoder (multi-head self-attention)
-- **Heads:**
-  - **CLS token → Intention head**
-  - **Last observed token → Trajectory head**
-- **Loss:** Multi-task learning (Trajectory regression + Intention classification)
+<img src="docs/jaad_behavior.png" alt="JAAD behavior timeline" width="900"/>
 
----
+**SUMO** ([Simulation of Urban Mobility](https://eclipse.dev/sumo/)): synthetic
+pedestrian–vehicle traffic at three intersections around the University of Arizona
+campus, with configured routes, signal phases, pedestrian flows, and vehicle types.
+`data/SUMO.zip` holds the floating-car-data (FCD) trajectory log of each scenario
+(`fcd_S1.csv` to `fcd_S3.csv`).
 
-## Synthetic Data using SUMO (Simulation of Urban Mobility)
-We generate synthetic pedestrian–vehicle interaction sequences using **SUMO** to cover controlled, diverse traffic conditions.
-
-### Scenario Maps
-**S1: Euclid & University Blvd**
-<img src="SUMO_s1_Euclid%20%26%20University%20Blvd.png" alt="SUMO Scenario S1: Euclid & University Blvd" width="900"/>
-
-**S2: Euclid & Speedway**
-<img src="SUMO_s2_Euclid%20%26%20Speedway.png" alt="SUMO Scenario S2: Euclid & Speedway" width="900"/>
-
-**S3: Main Gate Square**
-<img src="SUMO_s3_Main%20Gate%20Square.png" alt="SUMO Scenario S3: Main Gate Square" width="900"/>
-
-### Synthetic Data Generation (High-level)
-- Run SUMO simulation with configured routes, signal phases, pedestrian flows, and vehicle types
-- Export **FCD / trajectory logs**
-- Convert to windowed sequences (T_obs, T_pred) for:
-  - **Single-Agent** (one pedestrian track)
-  - **Multi-Agent** (pedestrian + nearby agents, depending on your implementation)
-- Apply the **same feature format** used by JAAD models (REL + NORM) for compatibility
+| S1: Euclid Ave & University Blvd | S2: Euclid Ave & Speedway Blvd | S3: Main Gate Square |
+|:-:|:-:|:-:|
+| <img src="docs/sumo_s1_euclid_university.png" width="280"/> | <img src="docs/sumo_s2_euclid_speedway.png" width="280"/> | <img src="docs/sumo_s3_main_gate_square.png" width="280"/> |
 
 ---
 
-## SUMO → JAAD Transfer: Pretrain + Finetune (Single-Agent & Multi-Agent)
+## 1. Baseline LSTM (JAAD)
 
-### Unified Training Diagram
-<img src="SUMO+JAAD%20Transformer%20model%20diagram.png" alt="SUMO+JAAD Transformer training and evaluation diagram" width="900"/>
+<img src="docs/baseline_lstm_diagram.png" alt="Baseline LSTM pipeline" width="900"/>
 
-### Summary
-- **Pretraining:** Train Transformer on SUMO synthetic windows (learn motion/interaction priors)
-- **Finetuning:** Adapt the pretrained model on JAAD windows
-- **Tracks supported:**
-  - **Single-Agent Transformer**
-  - **Multi-Agent Transformer**
-- **Outputs (both tracks):**
-  - Trajectory prediction (ADE/FDE)
-  - Intention prediction (Acc/Precision/Recall/F1, Balanced Acc, AUC)
+- **Input:** 8 observed steps of pedestrian motion as relative displacements, normalized
+  with training-set statistics.
+- **Model:** LSTM encoder with a trajectory head (12 future displacements) and an intention
+  head (crossing vs. non-crossing).
+- **Evaluation:** ADE and FDE for trajectories; accuracy, precision, recall, F1, balanced
+  accuracy, and AUC for intention.
+- **Notebooks:** `jaad_trajectory_lstm.ipynb`, `jaad_intention_lstm.ipynb`; data
+  inspection in `jaad_db_inspect.ipynb` and `jaad_viewer.ipynb`.
+
+## 2. Transformer (JAAD)
+
+<img src="docs/transformer_jaad_diagram.png" alt="JAAD-only Transformer pipeline" width="900"/>
+
+- **Input:** 16 observed steps of motion features (relative and normalized) together with
+  the ego vehicle's annotated action (JAAD `vehicle_act`).
+- **Model:** Transformer encoder; a CLS token feeds the intention head and the last
+  observed token feeds the trajectory head (12 future steps).
+- **Loss:** multi-task, trajectory regression plus intention classification.
+- **Notebook:** `jaad_transformer_full.ipynb`, which also compares decision policies
+  built on the predicted crossing probability.
+
+## 3. SUMO pretraining, JAAD fine-tuning
+
+<img src="docs/transformer_sumo_jaad_diagram.png" alt="SUMO to JAAD Transformer training and evaluation" width="900"/>
+
+- **Windows:** SUMO logs are cut into windows of 8 observed and 12 future steps, in the
+  same displacement format as the JAAD models.
+- **Single-agent** (`single_agent_transformer.ipynb`): the target pedestrian's track only.
+- **Multi-agent** (`multi_agent_transformer.ipynb`): the target pedestrian and up to five
+  nearby agents, each with a type embedding (pedestrian, car, motorcycle, bus).
+- **Training:** pretrain on SUMO trajectories, then fine-tune on JAAD for both trajectory
+  and intention; evaluated with the same metrics as above.
 
 ---
+
+## Repository structure
+
+```
+baseline_lstm_jaad/      LSTM notebooks and the JAAD interface (jaad_data.py)
+transformer_jaad/        Transformer notebook; utils/ holds JAAD helpers from PedCMT
+transformer_sumo_jaad/   single-agent and multi-agent SUMO-to-JAAD notebooks
+data/                    JAAD.zip (annotations), SUMO.zip (simulation logs)
+docs/                    figures used in this README
+```
+
+## Third-party code
+
+- `baseline_lstm_jaad/jaad_data.py` is the JAAD interface from the
+  [JAAD repository](https://github.com/ykotseruba/JAAD) (MIT License, © 2018 I. Kotseruba).
+- `transformer_jaad/utils/` is copied from [PedCMT](https://github.com/xbchen82/PedCMT).
+
+## References
+
+- A. Rasouli, I. Kotseruba, and J. K. Tsotsos, *Are they going to cross? A benchmark
+  dataset and baseline for pedestrian crosswalk behavior*, ICCV Workshops, 2017.
+- P. A. Lopez et al., *Microscopic Traffic Simulation using SUMO*, IEEE ITSC, 2018.

@@ -1,0 +1,12 @@
+# Unzipped data (keep only data/*.zip in git)
+data/JAAD/
+data/SUMO/
+# JAAD database cache and model checkpoints written by the notebooks
+data_cache/
+*.pkl
+*.pth
+*.pt
+
+__pycache__/
+.ipynb_checkpoints/
+.venv/
