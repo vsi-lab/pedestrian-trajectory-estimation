@@ -100,11 +100,14 @@ data/                    JAAD.zip (annotations), SUMO.zip (simulation logs)
 docs/                    figures used in this README
 ```
 
-## Third-party code
+## License
 
-- `baseline_lstm_jaad/jaad_data.py` is the JAAD interface from the
-  [JAAD repository](https://github.com/ykotseruba/JAAD) (MIT License, © 2018 I. Kotseruba).
-- `transformer_jaad/utils/` is copied from [PedCMT](https://github.com/xbchen82/PedCMT).
+[MIT](LICENSE), except the third-party files below, which keep their own terms:
+
+- `baseline_lstm_jaad/jaad_data.py` and the interface code in `data/JAAD.zip` come from
+  the [JAAD repository](https://github.com/ykotseruba/JAAD) (MIT License, © 2018 I. Kotseruba).
+- `transformer_jaad/utils/` is copied from [PedCMT](https://github.com/xbchen82/PedCMT),
+  whose repository states no license; rights remain with its authors.
 
 ## References
 
